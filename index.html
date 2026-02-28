@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkyTrack - Professional Flight Ticket Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .glass {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .ticket-pattern {
+            background-image: 
+                radial-gradient(circle at 20% 50%, rgba(99, 102, 241, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(236, 72, 153, 0.1) 0%, transparent 50%);
+        }
+        .barcode {
+            background: linear-gradient(90deg, 
+                #000 0%, #000 2%, transparent 2%, transparent 4%, 
+                #000 4%, #000 8%, transparent 8%, transparent 10%,
+                #000 10%, #000 12%, transparent 12%, transparent 16%,
+                #000 16%, #000 20%, transparent 20%, transparent 22%,
+                #000 22%, #000 26%, transparent 26%, transparent 30%,
+                #000 30%, #000 34%, transparent 34%, transparent 36%,
+                #000 36%, #000 40%, transparent 40%, transparent 42%,
+                #000 42%, #000 46%, transparent 46%, transparent 50%,
+                #000 50%, #000 54%, transparent 54%, transparent 56%,
+                #000 56%, #000 60%, transparent 60%, transparent 64%,
+                #000 64%, #000 68%, transparent 68%, transparent 70%,
+                #000 70%, #000 74%, transparent 74%, transparent 78%,
+                #000 78%, #000 82%, transparent 82%, transparent 84%,
+                #000 84%, #000 88%, transparent 88%, transparent 92%,
+                #000 92%, #000 96%, transparent 96%, transparent 100%
+            );
+            height: 60px;
+            width: 100%;
+        }
+        .ticket-notch {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            z-index: 10;
+        }
+        .notch-left { left: -20px; top: 50%; transform: translateY(-50%); }
+        .notch-right { right: -20px; top: 50%; transform: translateY(-50%); }
+        .perforation {
+            border-top: 2px dashed rgba(0,0,0,0.1);
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-in { animation: slideIn 0.5s ease-out; }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.5; }
+            100% { transform: scale(1.3); opacity: 0; }
+        }
+        .tracking-dot::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: inherit;
+            border-radius: 50%;
+            animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        .flight-path {
+            stroke-dasharray: 5,5;
+            animation: dash 20s linear infinite;
+        }
+        @keyframes dash {
+            to { stroke-dashoffset: -100; }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <header class="text-center mb-8 text-white">
+            <div class="inline-flex items-center gap-3 mb-2">
+                <i class="fas fa-plane-departure text-4xl"></i>
+                <h1 class="text-4xl font-bold tracking-tight">SkyTrack</h1>
+            </div>
+            <p class="text-white/80 text-lg">Professional Flight Ticket Generator & Tracking System</p>
+        </header>
+
+        <div class="grid lg:grid-cols-2 gap-8">
+            <!-- Generator Form -->
+            <div class="glass rounded-3xl p-6 md:p-8 shadow-2xl">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                    <i class="fas fa-ticket-alt text-indigo-600"></i>
+                    Generate Ticket
+                </h2>
+                
+                <form id="ticketForm" class="space-y-5">
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Passenger Name</label>
+                            <input type="text" id="passengerName" required class="w-full px-4 py-2 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition" placeholder="John Doe">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Flight Number</label>
+                            <input type="text" id="flightNumber" required class="w-full px-4 py-2 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition mono uppercase" placeholder="SK1234">
+                        </div>
+                    </div>
+
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">From</label>
+                            <div class="relative">
+                                <i class="fas fa-plane-departure absolute left-3 top-3 text-gray-400"></i>
+                                <input type="text" id="fromCity" required class="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition uppercase" placeholder="JFK / New York">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">To</label>
+                            <div class="relative">
+                                <i class="fas fa-plane-arrival absolute left-3 top-3 text-gray-400"></i>
+                                <input type="text" id="toCity" required class="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition uppercase" placeholder="LHR / London">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Date</label>
+                            <input type="date" id="flightDate" required class="w-full px-4 py-2 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Departure</label>
+                            <input type="time" id="departureTime" required class="w-full px-4 py-2 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Class</label>
+                            <select id="travelClass" class="w-full px-4 py-2 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition">
+                                <option value="Economy">Economy</option>
+                                <option value="Business">Business</option>
+                                <option value="First Class">First Class</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Seat</label>
+                            <input type="text" id="seatNumber" class="w-full px-4 py-2 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition mono uppercase" placeholder="12A">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Gate</label>
+                            <input type="text" id="gateNumber" class="w-full px-4 py-2 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition mono" placeholder="B12">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold py-3 rounded-xl hover:shadow-lg transform hover:scale-[1.02] transition-all duration-200 flex items-center justify-center gap-2">
+                        <i class="fas fa-magic"></i>
+                        Generate Ticket
+                    </button>
+                </form>
+            </div>
+
+            <!-- Tracking Section -->
+            <div class="glass rounded-3xl p-6 md:p-8 shadow-2xl">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                    <i class="fas fa-search-location text-indigo-600"></i>
+                    Track Flight
+                </h2>
+                
+                <div class="space-y-4">
+                    <div class="relative">
+                        <input type="text" id="trackingInput" class="w-full pl-12 pr-4 py-3 rounded-xl border-2 border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition mono text-lg uppercase" placeholder="Enter Tracking Number (e.g., SK-2024-XXXXXX)">
+                        <i class="fas fa-barcode absolute left-4 top-4 text-gray-400 text-xl"></i>
+                    </div>
+                    <button onclick="trackFlight()" class="w-full bg-gray-800 text-white font-bold py-3 rounded-xl hover:bg-gray-900 transform hover:scale-[1.02] transition-all duration-200 flex items-center justify-center gap-2">
+                        <i class="fas fa-search"></i>
+                        Track Flight
+                    </button>
+                </div>
+
+                <!-- Tracking Result -->
+                <div id="trackingResult" class="mt-6 hidden">
+                    <div class="bg-white rounded-2xl p-6 border border-gray-200 shadow-inner">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-sm text-gray-500">Tracking Status</span>
+                            <span id="trackStatus" class="px-3 py-1 rounded-full text-sm font-bold bg-green-100 text-green-700">
+                                <i class="fas fa-check-circle mr-1"></i> Confirmed
+                            </span>
+                        </div>
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-600">Flight</span>
+                                <span id="trackFlight" class="font-bold text-gray-800 mono">--</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-600">Route</span>
+                                <span id="trackRoute" class="font-bold text-gray-800">--</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-600">Departure</span>
+                                <span id="trackDeparture" class="font-bold text-gray-800">--</span>
+                            </div>
+                            <div class="mt-4 pt-4 border-t border-gray-200">
+                                <div class="flex items-center gap-3">
+                                    <div class="relative">
+                                        <div class="w-3 h-3 bg-green-500 rounded-full tracking-dot"></div>
+                                    </div>
+                                    <div class="flex-1">
+                                        <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                                            <div class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 w-3/4 rounded-full"></div>
+                                        </div>
+                                    </div>
+                                    <span class="text-sm font-semibold text-indigo-600">On Time</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 p-4 bg-indigo-50 rounded-xl border border-indigo-100">
+                    <h3 class="font-semibold text-indigo-900 mb-2 flex items-center gap-2">
+                        <i class="fas fa-info-circle"></i>
+                        Recent Generated Tickets
+                    </h3>
+                    <div id="recentTickets" class="space-y-2 max-h-48 overflow-y-auto">
+                        <p class="text-sm text-indigo-600/70 italic">No tickets generated yet...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ticket Display Area -->
+        <div id="ticketDisplay" class="mt-8 hidden">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-white text-xl font-bold">Generated Ticket</h3>
+                <div class="flex gap-2">
+                    <button onclick="downloadTicket()" class="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg backdrop-blur-sm transition flex items-center gap-2">
+                        <i class="fas fa-download"></i> Download
+                    </button>
+                    <button onclick="printTicket()" class="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg backdrop-blur-sm transition flex items-center gap-2">
+                        <i class="fas fa-print"></i> Print
+                    </button>
+                </div>
+            </div>
+            
+            <div id="ticketContainer" class="max-w-3xl mx-auto animate-slide-in">
+                <!-- Ticket will be injected here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let generatedTickets = [];
+        let currentTicket = null;
+
+        // Generate random tracking number
+        function generateTrackingNumber() {
+            const prefix = 'SK';
+            const year = new Date().getFullYear();
+            const random = Math.random().toString(36).substring(2, 8).toUpperCase();
+            return `${prefix}-${year}-${random}`;
+        }
+
+        // Format date
+        function formatDate(dateString) {
+            const options = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
+            return new Date(dateString).toLocaleDateString('en-US', options);
+        }
+
+        // Handle form submission
+        document.getElementById('ticketForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            generateTicket();
+        });
+
+        function generateTicket() {
+            const ticket = {
+                id: generateTrackingNumber(),
+                passenger: document.getElementById('passengerName').value,
+                flight: document.getElementById('flightNumber').value.toUpperCase(),
+                from: document.getElementById('fromCity').value.toUpperCase(),
+                to: document.getElementById('toCity').value.toUpperCase(),
+                date: document.getElementById('flightDate').value,
+                time: document.getElementById('departureTime').value,
+                class: document.getElementById('travelClass').value,
+                seat: document.getElementById('seatNumber').value.toUpperCase() || 'TBA',
+                gate: document.getElementById('gateNumber').value.toUpperCase() || 'TBA',
+                generatedAt: new Date().toISOString()
+            };
+
+            currentTicket = ticket;
+            generatedTickets.unshift(ticket);
+            updateRecentTickets();
+            renderTicket(ticket);
+            
+            // Show success animation
+            const btn = document.querySelector('button[type="submit"]');
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check"></i> Ticket Generated!';
+            btn.classList.add('bg-green-600');
+            setTimeout(() => {
+                btn.innerHTML = originalHTML;
+                btn.classList.remove('bg-green-600');
+            }, 2000);
+        }
+
+        function renderTicket(ticket) {
+            const container = document.getElementById('ticketContainer');
+            const display = document.getElementById('ticketDisplay');
+            
+            const ticketHTML = `
+                <div class="bg-white rounded-3xl overflow-hidden shadow-2xl ticket-pattern relative" id="printableTicket">
+                    <!-- Header -->
+                    <div class="bg-gradient-to-r from-indigo-600 to-purple-600 p-6 text-white relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-32 -mt-32 blur-3xl"></div>
+                        <div class="relative flex justify-between items-center">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-plane text-3xl"></i>
+                                <div>
+                                    <h3 class="text-2xl font-bold">SkyTrack Airlines</h3>
+                                    <p class="text-white/80 text-sm">Boarding Pass</p>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-xs text-white/70 uppercase tracking-wider">Class</p>
+                                <p class="text-xl font-bold">${ticket.class}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Main Content -->
+                    <div class="p-8">
+                        <div class="grid md:grid-cols-3 gap-8">
+                            <!-- Left: Flight Info -->
+                            <div class="md:col-span-2 space-y-6">
+                                <div class="flex justify-between items-center">
+                                    <div class="text-center">
+                                        <p class="text-4xl font-bold text-gray-800 mono">${ticket.from.split(' ')[0]}</p>
+                                        <p class="text-sm text-gray-500 mt-1">${ticket.from.split(' ').slice(1).join(' ') || 'Departure'}</p>
+                                        <p class="text-lg font-semibold text-indigo-600 mt-2">${ticket.time}</p>
+                                    </div>
+                                    
+                                    <div class="flex-1 px-8 flex flex-col items-center">
+                                        <p class="text-xs text-gray-400 mb-1">${ticket.flight}</p>
+                                        <div class="w-full relative h-12">
+                                            <svg class="w-full h-full" viewBox="0 0 200 40">
+                                                <path d="M 10 20 Q 100 20 190 20" stroke="#e5e7eb" stroke-width="2" fill="none" class="flight-path"/>
+                                                <circle cx="10" cy="20" r="4" fill="#6366f1"/>
+                                                <circle cx="190" cy="20" r="4" fill="#9333ea"/>
+                                                <text x="100" y="15" text-anchor="middle" class="text-xs fill-gray-400" style="font-size: 8px;">${calculateDuration()}</text>
+                                            </svg>
+                                            <i class="fas fa-plane text-indigo-600 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-xl"></i>
+                                        </div>
+                                        <p class="text-xs text-gray-400 mt-1">Direct Flight</p>
+                                    </div>
+                                    
+                                    <div class="text-center">
+                                        <p class="text-4xl font-bold text-gray-800 mono">${ticket.to.split(' ')[0]}</p>
+                                        <p class="text-sm text-gray-500 mt-1">${ticket.to.split(' ').slice(1).join(' ') || 'Arrival'}</p>
+                                        <p class="text-lg font-semibold text-purple-600 mt-2">${calculateArrival(ticket.time)}</p>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-4 pt-6 border-t border-gray-100">
+                                    <div>
+                                        <p class="text-xs text-gray-400 uppercase tracking-wider">Date</p>
+                                        <p class="font-semibold text-gray-800">${formatDate(ticket.date)}</p>
+                                    </div>
+                                    <div>
+                                        <p class="text-xs text-gray-400 uppercase tracking-wider">Gate</p>
+                                        <p class="font-bold text-2xl text-indigo-600 mono">${ticket.gate}</p>
+                                    </div>
+                                    <div>
+                                        <p class="text-xs text-gray-400 uppercase tracking-wider">Seat</p>
+                                        <p class="font-bold text-2xl text-purple-600 mono">${ticket.seat}</p>
+                                    </div>
+                                </div>
+
+                                <div class="pt-4 border-t border-gray-100">
+                                    <p class="text-xs text-gray-400 uppercase tracking-wider mb-1">Passenger</p>
+                                    <p class="text-xl font-bold text-gray-800 uppercase tracking-wide">${ticket.passenger}</p>
+                                </div>
+                            </div>
+
+                            <!-- Right: QR and Tracking -->
+                            <div class="border-l border-dashed border-gray-300 pl-8 flex flex-col justify-between relative">
+                                <div class="ticket-notch notch-left"></div>
+                                
+                                <div class="text-center">
+                                    <div class="bg-gray-900 p-4 rounded-xl mb-3 inline-block">
+                                        <i class="fas fa-qrcode text-6xl text-white"></i>
+                                    </div>
+                                    <p class="text-xs text-gray-400 mono break-all">${ticket.id}</p>
+                                </div>
+
+                                <div class="space-y-3">
+                                    <div class="bg-indigo-50 p-3 rounded-lg border border-indigo-100">
+                                        <p class="text-xs text-indigo-600 font-semibold uppercase mb-1">Tracking #</p>
+                                        <p class="text-sm font-bold text-indigo-900 mono break-all">${ticket.id}</p>
+                                    </div>
+                                    
+                                    <div class="barcode rounded opacity-80"></div>
+                                    <p class="text-center text-xs text-gray-400 mono">${ticket.id.replace(/-/g, '')}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Footer -->
+                    <div class="bg-gray-50 px-8 py-4 border-t border-gray-200 flex justify-between items-center text-sm text-gray-500">
+                        <span>Generated on ${new Date().toLocaleString()}</span>
+                        <span class="flex items-center gap-1">
+                            <i class="fas fa-shield-alt text-green-500"></i>
+                            Verified & Secure
+                        </span>
+                    </div>
+                </div>
+            `;
+            
+            container.innerHTML = ticketHTML;
+            display.classList.remove('hidden');
+            display.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function calculateDuration() {
+            return "8h 30m"; // Simplified for demo
+        }
+
+        function calculateArrival(depTime) {
+            if (!depTime) return '--:--';
+            const [hours, minutes] = depTime.split(':').map(Number);
+            const arrivalHours = (hours + 8) % 24;
+            return `${arrivalHours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+        }
+
+        function updateRecentTickets() {
+            const container = document.getElementById('recentTickets');
+            if (generatedTickets.length === 0) {
+                container.innerHTML = '<p class="text-sm text-indigo-600/70 italic">No tickets generated yet...</p>';
+                return;
+            }
+            
+            container.innerHTML = generatedTickets.slice(0, 5).map(t => `
+                <div class="flex justify-between items-center p-3 bg-white rounded-lg border border-indigo-100 hover:shadow-md transition cursor-pointer" onclick="loadTicket('${t.id}')">
+                    <div>
+                        <p class="font-semibold text-gray-800 text-sm">${t.flight} • ${t.from.split(' ')[0]}-${t.to.split(' ')[0]}</p>
+                        <p class="text-xs text-gray-500 mono">${t.id}</p>
+                    </div>
+                    <i class="fas fa-chevron-right text-indigo-400"></i>
+                </div>
+            `).join('');
+        }
+
+        function loadTicket(id) {
+            const ticket = generatedTickets.find(t => t.id === id);
+            if (ticket) {
+                currentTicket = ticket;
+                renderTicket(ticket);
+                document.getElementById('ticketDisplay').scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        function trackFlight() {
+            const input = document.getElementById('trackingInput').value.trim();
+            if (!input) {
+                alert('Please enter a tracking number');
+                return;
+            }
+            
+            const ticket = generatedTickets.find(t => t.id === input) || 
+                          generatedTickets.find(t => t.id.includes(input));
+            
+            const resultDiv = document.getElementById('trackingResult');
+            
+            if (ticket) {
+                document.getElementById('trackFlight').textContent = ticket.flight;
+                document.getElementById('trackRoute').textContent = `${ticket.from} → ${ticket.to}`;
+                document.getElementById('trackDeparture').textContent = `${formatDate(ticket.date)} at ${ticket.time}`;
+                document.getElementById('trackStatus').className = 'px-3 py-1 rounded-full text-sm font-bold bg-green-100 text-green-700';
+                document.getElementById('trackStatus').innerHTML = '<i class="fas fa-check-circle mr-1"></i> Confirmed';
+                resultDiv.classList.remove('hidden');
+            } else {
+                // Simulate tracking for demo purposes
+                document.getElementById('trackFlight').textContent = 'SK9999';
+                document.getElementById('trackRoute').textContent = 'Unknown Route';
+                document.getElementById('trackDeparture').textContent = 'Not Found';
+                document.getElementById('trackStatus').className = 'px-3 py-1 rounded-full text-sm font-bold bg-red-100 text-red-700';
+                document.getElementById('trackStatus').innerHTML = '<i class="fas fa-times-circle mr-1"></i> Not Found';
+                resultDiv.classList.remove('hidden');
+            }
+        }
+
+        function downloadTicket() {
+            alert('In a production environment, this would generate a PDF download of the ticket.');
+        }
+
+        function printTicket() {
+            window.print();
+        }
+
+        // Set default date to tomorrow
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        document.getElementById('flightDate').value = tomorrow.toISOString().split('T')[0];
+    </script>
+</body>
+</html>
